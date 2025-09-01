@@ -1,271 +1,227 @@
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, CheckCircle2, Plus, FileText, AlertTriangle } from "lucide-react";
-import { useTimer } from "@/hooks/useTimer";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Plus, Database, CheckCircle2, AlertTriangle, Sparkles, X } from 'lucide-react';
+import { useTasks } from '@/hooks/useTasks';
+import TaskForm from '@/components/TaskForm';
+import TaskList from '@/components/TaskList';
+import TaskSearch from '@/components/TaskSearch';
+import { Task, TaskFormData } from '@/types/Task';
 
-// TODO: Define proper TypeScript interfaces for Task
-// interface Task {
-//   id: string;
-//   title: string;
-//   description?: string;
-//   priority: 'high' | 'medium' | 'low';
-//   completed: boolean;
-//   dueDate?: Date;
-//   createdAt: Date;
-// }
-
-const Index = () => {
-  // TODO: Implement state management for tasks
-  const [tasks, setTasks] = useState([]);
+const Index: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
-  const [testStarted, setTestStarted] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   
-  const { timeRemaining, isTimeUp, formatTime, startTimer, resetTimer } = useTimer(3600); // 60 minutes
-  
-  const handleStartTest = () => {
-    setTestStarted(true);
-    startTimer();
+  const {
+    tasks,
+    filteredTasks,
+    loading,
+    error,
+    searchQuery,
+    setSearchQuery,
+    addTask,
+    updateTask,
+    toggleTaskComplete,
+    deleteTask,
+    getTasksCount,
+    getFilteredTasksCount,
+    clearAllTasks,
+    clearCompletedTasks,
+    clearSearch,
+    clearError
+  } = useTasks();
+
+  const handleAddTask = (taskData: TaskFormData) => {
+    try {
+      addTask(taskData);
+      setShowForm(false);
+    } catch (error) {
+      console.error('Failed to add task:', error);
+      // Error is already handled in the hook
+    }
   };
-  
-  const handleResetTest = () => {
-    setTestStarted(false);
-    resetTimer();
-    setTasks([]);
+
+  const handleEditTask = (task: Task) => {
+    setEditingTask(task);
+    setShowForm(true);
+  };
+
+  const handleUpdateTask = (taskData: TaskFormData) => {
+    if (editingTask) {
+      const success = updateTask(editingTask.id, taskData);
+      if (success) {
+        setEditingTask(null);
+        setShowForm(false);
+      }
+    }
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    if (confirm('Are you sure you want to delete this task?')) {
+      const success = deleteTask(taskId);
+      if (!success) {
+        // Error is already handled in the hook
+        console.error('Failed to delete task');
+      }
+    }
+  };
+
+  const handleToggleComplete = (taskId: string) => {
+    const success = toggleTaskComplete(taskId);
+    if (!success) {
+      // Error is already handled in the hook
+      console.error('Failed to toggle task completion');
+    }
+  };
+
+  const handleClearAll = () => {
+    if (confirm('Are you sure you want to delete all tasks? This action cannot be undone.')) {
+      clearAllTasks();
+    }
+  };
+
+  const handleClearCompleted = () => {
+    if (confirm('Are you sure you want to delete all completed tasks?')) {
+      clearCompletedTasks();
+    }
+  };
+
+  const handleCancelForm = () => {
     setShowForm(false);
+    setEditingTask(null);
   };
+
+  const { total, completed, pending } = getTasksCount();
+  const { filtered } = getFilteredTasksCount();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white flex items-center justify-center">
+        <div className="text-center animate-in fade-in-50 duration-500">
+          <div className="relative">
+            <div className="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin mx-auto mb-6"></div>
+            <div className="absolute inset-0 w-16 h-16 border-4 border-transparent border-t-primary/40 rounded-full animate-ping"></div>
+          </div>
+          <p className="text-gray-600 text-lg font-medium">Loading your tasks...</p>
+          <p className="text-gray-500 text-sm mt-2">Please wait while we fetch your data</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent">
-                60-Minute Frontend Test
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50/30">
+      {/* Header Section */}
+      <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-b border-primary/20">
+        <div className="container mx-auto px-4 py-8">
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="flex items-center justify-center gap-3 mb-4">
+              <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+                Task Management App
               </h1>
-              <p className="text-muted-foreground mt-2">
-                Build a Task Management Application
-              </p>
+              <Sparkles className="w-8 h-8 text-primary animate-pulse" />
             </div>
-            <div className="flex items-center gap-4">
-              {!testStarted ? (
-                <Button onClick={handleStartTest} size="lg" className="bg-primary hover:bg-primary/90">
-                  Start Test
-                </Button>
-              ) : (
-                <>
-                  <div className={`flex items-center gap-2 text-sm font-medium px-3 py-1 rounded-full ${
-                    timeRemaining <= 300 ? 'bg-destructive/20 text-destructive' : 
-                    timeRemaining <= 900 ? 'bg-warning/20 text-warning' : 
-                    'bg-muted text-muted-foreground'
-                  }`}>
-                    <Clock className="w-4 h-4" />
-                    <span>Time Remaining: {formatTime(timeRemaining)}</span>
-                  </div>
-                  <Button onClick={handleResetTest} variant="outline" size="sm">
-                    Reset Test
-                  </Button>
-                </>
-              )}
-            </div>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+              Organize your work, track priorities, and stay productive with our intuitive task management system
+            </p>
           </div>
         </div>
-      </header>
+      </div>
 
       <div className="container mx-auto px-4 py-8">
-        {/* Time Up Alert */}
-        {isTimeUp && (
-          <Alert className="mb-6 border-destructive bg-destructive/10">
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-            <AlertDescription className="text-destructive font-medium">
-              Time's up! The 60-minute test period has ended. Please stop coding and review your work.
-            </AlertDescription>
-          </Alert>
-        )}
-        
-        {/* Test Not Started State */}
-        {!testStarted && (
-          <div className="flex items-center justify-center min-h-[60vh]">
-            <Card className="max-w-2xl">
-              <CardHeader className="text-center">
-                <CardTitle className="text-2xl">Ready to Start Your 60-Minute Test?</CardTitle>
-                <CardDescription className="text-lg">
-                  Once you click "Start Test", the timer will begin and you'll have exactly 60 minutes to complete the task management application.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="bg-muted/50 p-4 rounded-lg">
-                  <h3 className="font-semibold mb-2">What you'll be building:</h3>
-                  <ul className="text-sm space-y-1 text-muted-foreground">
-                    <li>• TaskCard component with proper TypeScript interfaces</li>
-                    <li>• CRUD operations with localStorage persistence</li>
-                    <li>• Validated task form with error handling</li>
-                    <li>• Responsive design with smooth animations</li>
-                    <li>• One advanced feature (search, sort, or drag & drop)</li>
-                  </ul>
-                </div>
-                <div className="flex justify-center pt-4">
-                  <Button onClick={handleStartTest} size="lg" className="bg-primary hover:bg-primary/90">
-                    <Clock className="w-4 h-4 mr-2" />
-                    Start 60-Minute Test
+        <div className="max-w-4xl mx-auto">
+          {/* Error Display */}
+          {error && (
+            <div className="mb-6 animate-in slide-in-from-top-4 duration-500">
+              <Alert className="border-red-200 bg-red-50">
+                <AlertTriangle className="h-4 w-4 text-red-600" />
+                <AlertDescription className="text-red-800">
+                  {error}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearError}
+                    className="ml-2 h-6 px-2 text-red-600 hover:bg-red-100"
+                  >
+                    <X className="h-3 w-3" />
                   </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-        
-        {/* Test Content - Only show when test is started */}
-        {testStarted && (
-        <>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Requirements Panel */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-8">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="w-5 h-5" />
-                  Test Requirements
-                </CardTitle>
-                <CardDescription>
-                  Complete these features within 60 minutes
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">✅ Project Setup (5min)</h4>
-                  <p className="text-xs text-muted-foreground">Understanding the codebase and technologies</p>
-                </div>
-                
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">🔲 TaskCard Component (15min)</h4>
-                  <p className="text-xs text-muted-foreground">Create reusable task display component</p>
-                </div>
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
 
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">🔲 State Management (10min)</h4>
-                  <p className="text-xs text-muted-foreground">CRUD operations with localStorage</p>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">🔲 Task Form (15min)</h4>
-                  <p className="text-xs text-muted-foreground">Form with validation and error handling</p>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">🔲 Styling & UX (10min)</h4>
-                  <p className="text-xs text-muted-foreground">Animations, responsive design, accessibility</p>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">🔲 Advanced Feature (5min)</h4>
-                  <p className="text-xs text-muted-foreground">Search, sort, or drag & drop</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Main Application Area */}
-          <div className="lg:col-span-2">
-            <div className="space-y-6">
-              {/* Action Bar */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-2xl font-semibold">My Tasks</h2>
-                  <p className="text-muted-foreground">
-                    {tasks.length === 0 ? "No tasks yet" : `${tasks.length} tasks`}
-                  </p>
-                </div>
-                <Button 
-                  onClick={() => setShowForm(!showForm)}
-                  className="bg-primary hover:bg-primary/90"
-                  disabled={isTimeUp}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Task
-                </Button>
+          {/* Action Bar */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 p-6 bg-white/80 backdrop-blur-sm rounded-xl border border-white/50 shadow-lg animate-in slide-in-from-top-4 duration-500">
+            <div className="flex items-center gap-4">
+              <Button
+                onClick={() => setShowForm(true)}
+                className="bg-primary hover:bg-primary/90 transition-all duration-200 hover:scale-105 hover:shadow-lg group"
+                size="lg"
+              >
+                <Plus className="h-5 w-5 mr-2 transition-transform duration-200 group-hover:rotate-90" />
+                Add Task
+              </Button>
+              <div className="hidden sm:flex items-center gap-2 text-sm text-gray-600 bg-gray-100 px-3 py-2 rounded-lg">
+                <Database className="h-4 w-4 text-primary" />
+                <span>Tasks stored in localStorage</span>
               </div>
-
-              {/* TODO: Add TaskForm component here when showForm is true */}
-              {showForm && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Add New Task</CardTitle>
-                    <CardDescription>Create a new task to manage your work</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-muted-foreground">
-                      🚧 TODO: Implement the TaskForm component here
-                    </p>
-                    <p className="text-sm mt-2 text-muted-foreground">
-                      Form should include: title, description, priority, due date
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Task List Area */}
-              <div className="space-y-4">
-                {tasks.length === 0 ? (
-                  <Card className="border-dashed">
-                    <CardContent className="flex flex-col items-center justify-center py-12">
-                      <CheckCircle2 className="w-12 h-12 text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">No tasks yet</h3>
-                      <p className="text-muted-foreground text-center max-w-sm">
-                        Get started by creating your first task. Click the "Add Task" button above.
-                      </p>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid gap-4">
-                    {/* TODO: Map through tasks and render TaskCard components */}
-                    <p className="text-muted-foreground">
-                      🚧 TODO: Implement TaskCard components here
-                    </p>
+            </div>
+            
+            {total > 0 && (
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1 text-sm bg-yellow-50 px-3 py-2 rounded-lg border border-yellow-200">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                  <span className="text-yellow-800 font-medium">Pending: {pending}</span>
+                </div>
+                <div className="flex items-center gap-1 text-sm bg-green-50 px-3 py-2 rounded-lg border border-green-200">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <span className="text-green-800 font-medium">Completed: {completed}</span>
+                </div>
+                {searchQuery && (
+                  <div className="flex items-center gap-1 text-sm bg-blue-50 px-3 py-2 rounded-lg border border-blue-200">
+                    <span className="text-blue-800 font-medium">Found: {filtered}</span>
                   </div>
                 )}
               </div>
-            </div>
+            )}
+          </div>
+
+          {/* Task Form */}
+          <div className="animate-in slide-in-from-top-4 duration-500">
+            <TaskForm
+              onSubmit={editingTask ? handleUpdateTask : handleAddTask}
+              onCancel={handleCancelForm}
+              isVisible={showForm}
+              editingTask={editingTask}
+            />
+          </div>
+
+          {/* Task Search */}
+          {total > 0 && (
+            <TaskSearch
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onClearSearch={clearSearch}
+              totalTasks={total}
+              filteredTasks={filtered}
+            />
+          )}
+
+          {/* Task List */}
+          <div className="animate-in fade-in-50 duration-700 delay-200">
+            <TaskList
+              tasks={tasks}
+              filteredTasks={filteredTasks}
+              searchQuery={searchQuery}
+              onEdit={handleEditTask}
+              onDelete={handleDeleteTask}
+              onToggleComplete={handleToggleComplete}
+              onClearAll={handleClearAll}
+              onClearCompleted={handleClearCompleted}
+            />
           </div>
         </div>
-
-        {/* Instructions Footer */}
-        <div className="mt-12 pt-8 border-t border-border">
-          <Card className="bg-muted/50">
-            <CardContent className="pt-6">
-              <h3 className="font-semibold mb-3">Getting Started Instructions:</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <h4 className="font-medium mb-2">1. Create TypeScript Interfaces</h4>
-                  <p className="text-muted-foreground">Define the Task interface with proper types</p>
-                </div>
-                <div>
-                  <h4 className="font-medium mb-2">2. Build TaskCard Component</h4>
-                  <p className="text-muted-foreground">Display task info with edit/delete actions</p>
-                </div>
-                <div>
-                  <h4 className="font-medium mb-2">3. Implement State Management</h4>
-                  <p className="text-muted-foreground">CRUD operations with localStorage persistence</p>
-                </div>
-                <div>
-                  <h4 className="font-medium mb-2">4. Create Task Form</h4>
-                  <p className="text-muted-foreground">Validated form with error handling</p>
-                </div>
-              </div>
-              <div className="mt-4 p-4 bg-primary/10 rounded-lg">
-                <p className="text-sm">
-                  <strong>💡 Pro tip:</strong> Focus on functionality first, then polish the styling. 
-                  Use the design system tokens (priority.high, priority.medium, priority.low) for consistent colors.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        </>
-        )}
       </div>
     </div>
   );
